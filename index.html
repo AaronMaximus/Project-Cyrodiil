@@ -233,7 +233,7 @@ function toggleMarkerMode() {
 }
 
 viewer.addHandler("canvas-click", function(event) {
-    if (!markerMode || !event.quick) return;
+    if (!markerMode) return;
 
     const viewportPoint = viewer.viewport.pointFromPixel(event.position);
     const imagePoint = viewer.viewport.viewportToImageCoordinates(viewportPoint);
