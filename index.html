@@ -226,20 +226,29 @@ function toggleMarkerMode() {
 
     panel.hidden = !markerMode;
 
+    // Marker placement must never disable map navigation.
+    viewer.setMouseNavEnabled(true);
+
     document.getElementById("marker-status").textContent =
         markerMode ? "Marker-Modus aktiviert – klicke auf die Karte." : "Marker-Modus beendet.";
 }
 
 viewer.addHandler("canvas-click", function(event) {
-    if (!markerMode) return;
+    if (!markerMode || !event.quick) return;
+
+    const imageItem = viewer.world.getItemAt(0);
+    if (!imageItem || !event.position) {
+        document.getElementById("marker-status").textContent =
+            "Die Karte ist noch nicht vollständig geladen. Bitte erneut versuchen.";
+        return;
+    }
 
     const viewportPoint = viewer.viewport.pointFromPixel(event.position);
     const imagePoint = viewer.viewport.viewportToImageCoordinates(viewportPoint);
+    const imageSize = imageItem.getContentSize();
 
-    const imageSize = viewer.world.getItemAt(0).getContentSize();
-
-    const x = imagePoint.x / imageSize.x;
-    const y = imagePoint.y / imageSize.y;
+    const x = Math.max(0, Math.min(1, imagePoint.x / imageSize.x));
+    const y = Math.max(0, Math.min(1, imagePoint.y / imageSize.y));
 
     const position = {
         x: Number(x.toFixed(6)),
@@ -248,7 +257,6 @@ viewer.addHandler("canvas-click", function(event) {
 
     document.getElementById("marker-output").textContent =
         "X: " + position.x + " | Y: " + position.y;
-
     document.getElementById("marker-status").textContent =
         "Position erfolgreich ermittelt!";
 
