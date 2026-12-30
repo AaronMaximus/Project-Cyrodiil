@@ -96,6 +96,51 @@
         #map-area:fullscreen {
             height: 100vh;
         }
+        #marker-panel {
+    position: absolute;
+    top: 20px;
+    left: 20px;
+    z-index: 20;
+    width: 260px;
+    padding: 18px;
+    background: #29241d;
+    color: #e6d3aa;
+    border: 1px solid #a68a55;
+    border-radius: 5px;
+    font-family: Georgia, serif;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+}
+
+#marker-panel[hidden] {
+    display: none;
+}
+
+#marker-panel strong {
+    letter-spacing: 1px;
+    font-size: 13px;
+}
+
+#marker-panel p {
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+#marker-output {
+    padding: 9px;
+    margin: 10px 0;
+    background: #211e19;
+    border: 1px solid #80683e;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}
+
+#marker-panel button {
+    background: #55452d;
+    color: #e6d3aa;
+    border: 1px solid #a68a55;
+    padding: 8px 10px;
+    cursor: pointer;
+}
     </style>
 </head>
 
@@ -172,6 +217,60 @@
             document.exitFullscreen();
         }
     }
+    let markerMode = false;
+
+function toggleMarkerMode() {
+    markerMode = !markerMode;
+
+    const panel = document.getElementById("marker-panel");
+
+    panel.hidden = !markerMode;
+
+    viewer.setMouseNavEnabled(!markerMode);
+
+    document.getElementById("marker-status").textContent =
+        markerMode ? "Marker-Modus aktiviert." : "Marker-Modus beendet.";
+}
+
+viewer.addHandler("canvas-click", function(event) {
+    if (!markerMode || !event.quick) return;
+
+    const viewportPoint = viewer.viewport.pointFromPixel(event.position);
+    const imagePoint = viewer.viewport.viewportToImageCoordinates(viewportPoint);
+
+    const imageSize = viewer.world.getItemAt(0).getContentSize();
+
+    const x = imagePoint.x / imageSize.x;
+    const y = imagePoint.y / imageSize.y;
+
+    const position = {
+        x: Number(x.toFixed(6)),
+        y: Number(y.toFixed(6))
+    };
+
+    document.getElementById("marker-output").textContent =
+        "X: " + position.x + " | Y: " + position.y;
+
+    document.getElementById("marker-status").textContent =
+        "Position erfolgreich ermittelt!";
+
+    window.currentMarkerPosition = position;
+});
+
+function copyMarkerPosition() {
+    if (!window.currentMarkerPosition) {
+        document.getElementById("marker-status").textContent =
+            "Bitte zuerst auf die Karte klicken.";
+        return;
+    }
+
+    const position = JSON.stringify(window.currentMarkerPosition);
+
+    navigator.clipboard.writeText(position);
+
+    document.getElementById("marker-status").textContent =
+        "Position kopiert!";
+}
 </script>
 
 </body>
