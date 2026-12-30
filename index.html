@@ -113,11 +113,20 @@
     <div id="map"></div>
 
     <div class="controls">
-        <button onclick="viewer.viewport.zoomBy(1.5)" title="Zoom in">+</button>
-        <button onclick="viewer.viewport.zoomBy(1/1.5)" title="Zoom out">−</button>
-        <button onclick="viewer.viewport.goHome()" title="Reset view">⌂</button>
-        <button onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
-    </div>
+    <button onclick="viewer.viewport.zoomBy(1.5)" title="Zoom in">+</button>
+    <button onclick="viewer.viewport.zoomBy(1/1.5)" title="Zoom out">−</button>
+    <button onclick="viewer.viewport.goHome()" title="Reset view">⌂</button>
+    <button onclick="toggleFullscreen()" title="Fullscreen">⛶</button>
+    <button onclick="toggleMarkerMode()" title="Marker positionieren">📍</button>
+</div>
+
+<div id="marker-panel" hidden>
+    <strong>MARKER-PLATZIERUNG</strong>
+    <p>Klicke auf die gewünschte Position der Karte.</p>
+    <div id="marker-output">Noch keine Position ausgewählt.</div>
+    <button onclick="copyMarkerPosition()">Position kopieren</button>
+    <p id="marker-status"></p>
+</div>
 </main>
 
 <footer>
