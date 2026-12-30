@@ -226,10 +226,8 @@ function toggleMarkerMode() {
 
     panel.hidden = !markerMode;
 
-    viewer.setMouseNavEnabled(!markerMode);
-
     document.getElementById("marker-status").textContent =
-        markerMode ? "Marker-Modus aktiviert." : "Marker-Modus beendet.";
+        markerMode ? "Marker-Modus aktiviert – klicke auf die Karte." : "Marker-Modus beendet.";
 }
 
 viewer.addHandler("canvas-click", function(event) {
