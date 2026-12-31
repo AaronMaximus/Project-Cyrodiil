@@ -96,6 +96,18 @@
         #map-area:fullscreen {
             height: 100vh;
         }
+
+        /* Map symbols stay at a constant screen size while zooming. */
+        .map-location-icon {
+            width: 28px;
+            height: 28px;
+            object-fit: contain;
+            display: block;
+            filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+            cursor: pointer;
+            user-select: none;
+            -webkit-user-drag: none;
+        }
         #marker-panel {
     position: absolute;
     top: 20px;
@@ -207,6 +219,50 @@
             dblClickToZoom: true
         }
     });
+
+    // Initial locations for the Gold Coast region.
+    const atlasLocations = [
+        { name: "Port of Sutch", icon: "port", x: 0.213145, y: 0.364853 },
+        { name: "Town of Sutch", icon: "town", x: 0.247121, y: 0.382485 },
+        { name: "Ravaged Dark Brotherhood Sanctuary", icon: "cave", x: 0.189137, y: 0.436196 },
+        { name: "Knightsgrave", icon: "tomb", x: 0.150278, y: 0.433755 },
+        { name: "Town of Stirk", icon: "settlement", x: 0.055674, y: 0.589462 },
+        { name: "Dibellan Baths", icon: "inn", x: 0.228403, y: 0.572101 },
+        { name: "Order of the Hour Sanctum", icon: "fort", x: 0.305511, y: 0.574814 },
+        { name: "Gold Coast Shrine", icon: "shrine", x: 0.307546, y: 0.422633 },
+        { name: "Maximus Grand Manor", icon: "estate", x: 0.301239, y: 0.370821 },
+        { name: "Shrine of Reman I", icon: "grotto", x: 0.343556, y: 0.416936 }
+    ];
+
+    function addAtlasLocationMarkers() {
+        const imageItem = viewer.world.getItemAt(0);
+        if (!imageItem) return;
+
+        const imageSize = imageItem.getContentSize();
+
+        atlasLocations.forEach(function(location) {
+            const marker = document.createElement("img");
+            marker.className = "map-location-icon";
+            marker.src = "icons/" + location.icon + ".png";
+            marker.alt = location.name;
+            marker.title = location.name;
+            marker.draggable = false;
+
+            const imagePoint = new OpenSeadragon.Point(
+                location.x * imageSize.x,
+                location.y * imageSize.y
+            );
+            const viewportPoint = viewer.viewport.imageToViewportCoordinates(imagePoint);
+
+            viewer.addOverlay({
+                element: marker,
+                location: viewportPoint,
+                placement: OpenSeadragon.OverlayPlacement.CENTER
+            });
+        });
+    }
+
+    viewer.addHandler("open", addAtlasLocationMarkers);
 
     function toggleFullscreen() {
         const area = document.getElementById("map-area");
