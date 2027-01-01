@@ -338,6 +338,7 @@
     let selectedSoundTracks = [];
     let currentSelectedTrack = 0;
     let soundcloudStarted = false;
+    let soundcloudPlaylistInitialized = false;
 
     function startSoundtrack() {
         if (soundcloudStarted) return;
@@ -362,6 +363,9 @@
         soundcloudWidget = SC.Widget(frame);
 
         soundcloudWidget.bind(SC.Widget.Events.READY, function() {
+            if (soundcloudPlaylistInitialized) return;
+            soundcloudPlaylistInitialized = true;
+
             soundcloudWidget.getSounds(function(sounds) {
                 selectedSoundTracks = selectedSoundIndexes
                     .map(function(index) { return sounds[index]; })
