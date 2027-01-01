@@ -444,22 +444,13 @@
             soundcloudPlaylistInitialized = true;
 
             soundcloudWidget.getSounds(function(sounds) {
-                selectedSoundTracks = selectedSoundIndexes
-                    .map(function(index) { return sounds[index]; })
-                    .filter(function(sound) {
-                        return sound && sound.permalink_url;
-                    });
+                const trackCount = sounds ? sounds.length : 0;
 
-                if (selectedSoundTracks.length === 0) {
+                if (trackCount === 0) {
                     document.getElementById("music-status").textContent =
-                        "SoundCloud could not load the playlist tracks.";
+                        "SoundCloud could not load the playlist.";
                     return;
                 }
-
-                // Start with a random one of the selected tracks.
-                currentSelectedTrack = Math.floor(
-                    Math.random() * selectedSoundTracks.length
-                );
 
                 soundcloudWidget.bind(SC.Widget.Events.FINISH, playNextSelectedTrack);
                 soundcloudWidget.bind(SC.Widget.Events.PLAY, function() {
@@ -477,7 +468,8 @@
                     document.getElementById("music-progress-fill").style.width =
                         Math.max(0, Math.min(100, percent)) + "%";
                 });
-                loadSelectedTrack();
+
+                prepareSelectedTracks(trackCount);
             });
         });
 
@@ -485,6 +477,75 @@
             document.getElementById("music-status").textContent =
                 "SoundCloud playback could not be started. Please use the player controls.";
         });
+    }
+
+    // SoundCloud may only return complete metadata for the first few
+    // playlist entries. Visit each entry in the widget to hydrate its details.
+    function readTrackAtIndex(index) {
+        return new Promise(function(resolve) {
+            let attempts = 0;
+            const maxAttempts = 40;
+
+            function checkCurrentTrack() {
+                attempts++;
+
+                soundcloudWidget.getCurrentSoundIndex(function(currentIndex) {
+                    soundcloudWidget.getCurrentSound(function(track) {
+                        if (currentIndex === index && track && track.permalink_url) {
+                            resolve(track);
+                            return;
+                        }
+
+                        if (attempts >= maxAttempts) {
+                            resolve(null);
+                            return;
+                        }
+
+                        setTimeout(checkCurrentTrack, 150);
+                    });
+                });
+            }
+
+            soundcloudWidget.skip(index);
+            setTimeout(checkCurrentTrack, 150);
+        });
+    }
+
+    async function prepareSelectedTracks(trackCount) {
+        const allTracks = [];
+
+        for (let index = 0; index < trackCount; index++) {
+            document.getElementById("music-status").textContent =
+                "PREPARING SOUNDTRACK · " + (index + 1) + "/" + trackCount;
+
+            const track = await readTrackAtIndex(index);
+            allTracks[index] = track;
+        }
+
+        selectedSoundTracks = selectedSoundIndexes
+            .map(function(index) { return allTracks[index]; })
+            .filter(function(track) {
+                return track && track.permalink_url;
+            });
+
+        if (selectedSoundTracks.length === 0) {
+            document.getElementById("music-status").textContent =
+                "SoundCloud could not load the selected tracks.";
+            return;
+        }
+
+        if (selectedSoundTracks.length < selectedSoundIndexes.length) {
+            document.getElementById("music-status").textContent =
+                "Loaded " + selectedSoundTracks.length + " of " +
+                selectedSoundIndexes.length + " selected tracks.";
+        }
+
+        // Start with a random one of the selected tracks.
+        currentSelectedTrack = Math.floor(
+            Math.random() * selectedSoundTracks.length
+        );
+
+        loadSelectedTrack();
     }
 
     function loadSelectedTrack() {
