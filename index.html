@@ -7,6 +7,7 @@
     <title>Imperial Atlas of Cyrodiil</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/openseadragon/4.1.1/openseadragon.min.js"></script>
+    <script src="https://w.soundcloud.com/player/api.js"></script>
 
     <style>
         * {
@@ -238,9 +239,21 @@
             margin-bottom: 7px;
             text-align: center;
         }
-        #youtube-player {
+        #soundcloud-player {
             width: 200px;
-            height: 200px;
+            height: 166px;
+            overflow: hidden;
+        }
+        #soundcloud-player iframe {
+            border: 0;
+            display: block;
+        }
+        #music-status {
+            color: #b49b6c;
+            font-size: 10px;
+            line-height: 1.4;
+            margin-top: 5px;
+            text-align: center;
         }
         @media (max-width: 600px) {
             .welcome-card { padding: 25px 20px; }
@@ -274,7 +287,8 @@
 
 <div id="music-player" hidden>
     <div id="music-player-title">CYRODIIL SOUNDTRACK</div>
-    <div id="youtube-player"></div>
+    <div id="soundcloud-player"></div>
+    <div id="music-status">Oblivion Original Soundtrack</div>
 </div>
 
 
@@ -312,33 +326,96 @@
 
 <script>
 
-    // YouTube soundtrack: begin at a randomly selected chapter.
-    const soundtrackVideoId = "vXj71r-WrQk";
-    const soundtrackChapters = [
-        0, 148, 408, 689, 874, 1080, 1325, 1577,
-        1725, 2006, 2265, 2451, 2697, 2905, 3157, 3439
-    ];
+    // SoundCloud soundtrack: play only the selected peaceful tracks.
+    const soundcloudPlaylistUrl =
+        "https://soundcloud.com/pawe-dancewicz/sets/oblivion-original-soundtrack";
+
+    // Playlist positions are counted from 1 by the user.
+    // These are the corresponding zero-based indexes for the Widget API.
+    const selectedSoundIndexes = [0, 1, 2, 3, 5, 6, 9, 10, 11, 12, 13, 18];
+
+    let soundcloudWidget = null;
+    let selectedSoundTracks = [];
+    let currentSelectedTrack = 0;
+    let soundcloudStarted = false;
 
     function startSoundtrack() {
-        const startSeconds = soundtrackChapters[
-            Math.floor(Math.random() * soundtrackChapters.length)
-        ];
+        if (soundcloudStarted) return;
+        soundcloudStarted = true;
 
-        // Create the player directly from the Enter button click.
-        // This keeps autoplay tied to the visitor's explicit interaction.
         const frame = document.createElement("iframe");
+        frame.id = "soundcloud-iframe";
         frame.width = "200";
-        frame.height = "200";
+        frame.height = "166";
         frame.title = "The Elder Scrolls IV: Oblivion soundtrack";
-        frame.src = "https://www.youtube.com/embed/" + soundtrackVideoId +
-            "?autoplay=1&start=" + startSeconds +
-            "&controls=1&playsinline=1&rel=0";
-        frame.allow = "autoplay; encrypted-media; picture-in-picture";
-        frame.allowFullscreen = true;
-        frame.referrerPolicy = "strict-origin-when-cross-origin";
+        frame.scrolling = "no";
+        frame.allow = "autoplay";
+        frame.src = "https://w.soundcloud.com/player/?url=" +
+            encodeURIComponent(soundcloudPlaylistUrl) +
+            "&auto_play=false&hide_related=true&show_comments=false" +
+            "&show_user=false&show_reposts=false&visual=false" +
+            "&color=%239a7941";
 
-        const playerContainer = document.getElementById("youtube-player");
+        const playerContainer = document.getElementById("soundcloud-player");
         playerContainer.replaceChildren(frame);
+
+        soundcloudWidget = SC.Widget(frame);
+
+        soundcloudWidget.bind(SC.Widget.Events.READY, function() {
+            soundcloudWidget.getSounds(function(sounds) {
+                selectedSoundTracks = selectedSoundIndexes
+                    .map(function(index) { return sounds[index]; })
+                    .filter(function(sound) {
+                        return sound && sound.permalink_url;
+                    });
+
+                if (selectedSoundTracks.length === 0) {
+                    document.getElementById("music-status").textContent =
+                        "SoundCloud could not load the playlist tracks.";
+                    return;
+                }
+
+                // Start with a random one of the selected tracks.
+                currentSelectedTrack = Math.floor(
+                    Math.random() * selectedSoundTracks.length
+                );
+
+                soundcloudWidget.bind(SC.Widget.Events.FINISH, playNextSelectedTrack);
+                loadSelectedTrack();
+            });
+        });
+
+        soundcloudWidget.bind(SC.Widget.Events.ERROR, function() {
+            document.getElementById("music-status").textContent =
+                "SoundCloud playback could not be started. Please use the player controls.";
+        });
+    }
+
+    function loadSelectedTrack() {
+        const track = selectedSoundTracks[currentSelectedTrack];
+        if (!track) return;
+
+        document.getElementById("music-status").textContent =
+            "Now playing: " + (track.title || "Oblivion soundtrack");
+
+        soundcloudWidget.load(track.permalink_url, {
+            auto_play: true,
+            visual: false,
+            show_comments: false,
+            show_user: false,
+            show_reposts: false,
+            buying: false,
+            sharing: false,
+            download: false,
+            color: "9a7941"
+        });
+    }
+
+    function playNextSelectedTrack() {
+        if (selectedSoundTracks.length === 0) return;
+        currentSelectedTrack =
+            (currentSelectedTrack + 1) % selectedSoundTracks.length;
+        loadSelectedTrack();
     }
 
     function enterCyrodiil() {
