@@ -153,10 +153,130 @@
     padding: 8px 10px;
     cursor: pointer;
 }
+
+        /* Introductory welcome screen */
+        #welcome-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background: rgba(15, 13, 10, 0.94);
+        }
+        #welcome-screen[hidden] { display: none; }
+        .welcome-card {
+            width: min(760px, 100%);
+            max-height: calc(100vh - 48px);
+            overflow-y: auto;
+            padding: 34px 40px;
+            background: #29241d;
+            border: 2px solid #9a7941;
+            box-shadow: 0 12px 45px rgba(0,0,0,0.75);
+            text-align: center;
+        }
+        .welcome-kicker {
+            color: #b49b6c;
+            font-size: 11px;
+            letter-spacing: 3px;
+            margin-bottom: 12px;
+        }
+        .welcome-card h1 {
+            color: #ead7ad;
+            font-size: clamp(24px, 4vw, 34px);
+            letter-spacing: 3px;
+            margin: 0 0 8px;
+        }
+        .welcome-year {
+            color: #b49b6c;
+            letter-spacing: 2px;
+            font-size: 12px;
+            margin-bottom: 25px;
+        }
+        .welcome-card p {
+            color: #e6d3aa;
+            font-size: 15px;
+            line-height: 1.75;
+            text-align: left;
+            margin: 0 0 14px;
+        }
+        .welcome-blessing {
+            text-align: center !important;
+            font-style: italic;
+            margin-top: 20px !important;
+        }
+        #enter-cyrodiil {
+            margin-top: 16px;
+            padding: 14px 34px;
+            background: #80683e;
+            color: #fff0cf;
+            border: 1px solid #c2a36a;
+            font-family: Georgia, serif;
+            font-size: 14px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            cursor: pointer;
+        }
+        #enter-cyrodiil:hover { background: #9a7941; }
+        #music-player {
+            position: fixed;
+            z-index: 30;
+            left: 18px;
+            bottom: 52px;
+            width: 220px;
+            padding: 10px;
+            background: #29241d;
+            border: 1px solid #a68a55;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.55);
+        }
+        #music-player[hidden] { display: none; }
+        #music-player-title {
+            color: #d7bd88;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            margin-bottom: 7px;
+            text-align: center;
+        }
+        #youtube-player {
+            width: 200px;
+            height: 200px;
+        }
+        @media (max-width: 600px) {
+            .welcome-card { padding: 25px 20px; }
+            .welcome-card p { font-size: 13px; }
+            #music-player {
+                left: 8px;
+                bottom: 46px;
+                transform: scale(0.82);
+                transform-origin: bottom left;
+            }
+        }
+
     </style>
 </head>
 
 <body>
+
+<div id="welcome-screen">
+    <section class="welcome-card" aria-labelledby="welcome-title">
+        <div class="welcome-kicker">THE IMPERIAL CARTOGRAPHIC ARCHIVE</div>
+        <h1 id="welcome-title">GREETINGS, TRAVELLER</h1>
+        <div class="welcome-year">CYRODIIL · 592nd YEAR OF THE SECOND ERA</div>
+        <p>You stand in Cyrodiil, in the year 592 of the Second Era.</p>
+        <p>The province has known many years of war, unrest and devastation. Yet, for a time, peace has returned to the heart of the Empire. The roads are travelled once more, settlements have risen from the ashes, and the Imperial City stands as a symbol of renewed prosperity.</p>
+        <p>Many places marked upon this map have endured great hardship. Some were once abandoned, others reduced to ruins. But under a new era of Imperial restoration, life has returned to the heartland.</p>
+        <p>This atlas has been compiled to guide travellers, merchants, scholars and all those who wish to discover the lands of Cyrodiil. Within its pages lie ancient sanctuaries, bustling settlements, noble estates, forgotten ruins and places of great historical importance.</p>
+        <p class="welcome-blessing">May the Divines watch over your journey.<br><strong>Welcome to Cyrodiil.</strong></p>
+        <button id="enter-cyrodiil" onclick="enterCyrodiil()">ENTER CYRODIIL</button>
+    </section>
+</div>
+
+<div id="music-player" hidden>
+    <div id="music-player-title">CYRODIIL SOUNDTRACK</div>
+    <div id="youtube-player"></div>
+</div>
+
 
 <header>
     <div>
@@ -191,6 +311,70 @@
 </footer>
 
 <script>
+
+    // YouTube soundtrack: choose a random chapter when the visitor enters.
+    const soundtrackVideoId = "vXj71r-WrQk";
+    const soundtrackChapters = [
+        0, 148, 408, 689, 874, 1080, 1325, 1577,
+        1725, 2006, 2265, 2451, 2697, 2905, 3157, 3439
+    ];
+    let soundtrackPlayer = null;
+    let soundtrackReady = false;
+    let pendingSoundtrackStart = null;
+
+    function randomSoundtrackStart() {
+        return soundtrackChapters[Math.floor(Math.random() * soundtrackChapters.length)];
+    }
+
+    function startSoundtrack() {
+        const startSeconds = randomSoundtrackStart();
+        if (soundtrackReady && soundtrackPlayer) {
+            soundtrackPlayer.loadVideoById({
+                videoId: soundtrackVideoId,
+                startSeconds: startSeconds
+            });
+        } else {
+            pendingSoundtrackStart = startSeconds;
+        }
+    }
+
+    function enterCyrodiil() {
+        document.getElementById("welcome-screen").hidden = true;
+        document.getElementById("music-player").hidden = false;
+        startSoundtrack();
+    }
+
+    // Load the official YouTube IFrame API.
+    const youtubeApiScript = document.createElement("script");
+    youtubeApiScript.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(youtubeApiScript);
+
+    window.onYouTubeIframeAPIReady = function() {
+        soundtrackPlayer = new YT.Player("youtube-player", {
+            width: "200",
+            height: "200",
+            videoId: soundtrackVideoId,
+            playerVars: {
+                autoplay: 0,
+                controls: 1,
+                playsinline: 1,
+                rel: 0
+            },
+            events: {
+                onReady: function() {
+                    soundtrackReady = true;
+                    if (pendingSoundtrackStart !== null) {
+                        soundtrackPlayer.loadVideoById({
+                            videoId: soundtrackVideoId,
+                            startSeconds: pendingSoundtrackStart
+                        });
+                        pendingSoundtrackStart = null;
+                    }
+                }
+            }
+        });
+    };
+
     const viewer = OpenSeadragon({
         id: "map",
 
