@@ -239,20 +239,87 @@
             margin-bottom: 7px;
             text-align: center;
         }
+        /* Keep the SoundCloud widget alive but visually hidden.
+           All visible controls are part of the Atlas interface. */
         #soundcloud-player {
-            width: 200px;
-            height: 166px;
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            left: -10000px;
+            top: auto;
             overflow: hidden;
         }
         #soundcloud-player iframe {
+            width: 1px;
+            height: 1px;
             border: 0;
             display: block;
         }
+        #music-track-title {
+            color: #ead7ad;
+            font-size: 12px;
+            line-height: 1.35;
+            text-align: center;
+            margin: 3px 0 9px;
+            min-height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .music-progress {
+            height: 4px;
+            background: #55452d;
+            border: 1px solid #80683e;
+            margin: 0 2px 9px;
+            overflow: hidden;
+        }
+        #music-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: #c2a36a;
+            transition: width 0.2s linear;
+        }
+        .music-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+        }
+        .music-controls button {
+            width: 30px;
+            height: 30px;
+            padding: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: transparent;
+            color: #d7bd88;
+            border: 1px solid transparent;
+            border-radius: 50%;
+            font-size: 17px;
+            cursor: pointer;
+        }
+        .music-controls button:hover {
+            color: #fff0cf;
+            background: #55452d;
+            border-color: #a68a55;
+        }
+        .music-controls #music-play-pause {
+            width: 38px;
+            height: 38px;
+            color: #fff0cf;
+            background: #80683e;
+            border: 1px solid #c2a36a;
+            font-size: 18px;
+        }
+        .music-controls #music-play-pause:hover {
+            background: #9a7941;
+        }
         #music-status {
             color: #b49b6c;
-            font-size: 10px;
+            font-size: 9px;
             line-height: 1.4;
-            margin-top: 5px;
+            margin-top: 8px;
             text-align: center;
         }
         @media (max-width: 600px) {
@@ -287,8 +354,17 @@
 
 <div id="music-player" hidden>
     <div id="music-player-title">CYRODIIL SOUNDTRACK</div>
-    <div id="soundcloud-player"></div>
-    <div id="music-status">Oblivion Original Soundtrack</div>
+    <div id="music-track-title">Oblivion Original Soundtrack</div>
+    <div class="music-progress" aria-label="Track progress">
+        <div id="music-progress-fill"></div>
+    </div>
+    <div class="music-controls">
+        <button type="button" onclick="playPreviousSelectedTrack()" title="Previous track" aria-label="Previous track">|◀</button>
+        <button type="button" id="music-play-pause" onclick="toggleSoundtrackPlayback()" title="Pause" aria-label="Pause">Ⅱ</button>
+        <button type="button" onclick="playNextSelectedTrack()" title="Next track" aria-label="Next track">▶|</button>
+    </div>
+    <div id="music-status">Preparing soundtrack…</div>
+    <div id="soundcloud-player" aria-hidden="true"></div>
 </div>
 
 
@@ -339,6 +415,7 @@
     let currentSelectedTrack = 0;
     let soundcloudStarted = false;
     let soundcloudPlaylistInitialized = false;
+    let soundtrackIsPlaying = false;
 
     function startSoundtrack() {
         if (soundcloudStarted) return;
@@ -346,8 +423,8 @@
 
         const frame = document.createElement("iframe");
         frame.id = "soundcloud-iframe";
-        frame.width = "200";
-        frame.height = "166";
+        frame.width = "1";
+        frame.height = "1";
         frame.title = "The Elder Scrolls IV: Oblivion soundtrack";
         frame.scrolling = "no";
         frame.allow = "autoplay";
@@ -385,6 +462,21 @@
                 );
 
                 soundcloudWidget.bind(SC.Widget.Events.FINISH, playNextSelectedTrack);
+                soundcloudWidget.bind(SC.Widget.Events.PLAY, function() {
+                    soundtrackIsPlaying = true;
+                    updatePlaybackButton();
+                });
+                soundcloudWidget.bind(SC.Widget.Events.PAUSE, function() {
+                    soundtrackIsPlaying = false;
+                    updatePlaybackButton();
+                });
+                soundcloudWidget.bind(SC.Widget.Events.PLAY_PROGRESS, function(data) {
+                    const percent = data && data.duration
+                        ? (data.currentPosition / data.duration) * 100
+                        : 0;
+                    document.getElementById("music-progress-fill").style.width =
+                        Math.max(0, Math.min(100, percent)) + "%";
+                });
                 loadSelectedTrack();
             });
         });
@@ -399,8 +491,11 @@
         const track = selectedSoundTracks[currentSelectedTrack];
         if (!track) return;
 
+        document.getElementById("music-track-title").textContent =
+            track.title || "Oblivion soundtrack";
         document.getElementById("music-status").textContent =
-            "Now playing: " + (track.title || "Oblivion soundtrack");
+            "NOW PLAYING";
+        document.getElementById("music-progress-fill").style.width = "0%";
 
         soundcloudWidget.load(track.permalink_url, {
             auto_play: true,
@@ -420,6 +515,31 @@
         currentSelectedTrack =
             (currentSelectedTrack + 1) % selectedSoundTracks.length;
         loadSelectedTrack();
+    }
+    
+    function playPreviousSelectedTrack() {
+        if (selectedSoundTracks.length === 0) return;
+        currentSelectedTrack =
+            (currentSelectedTrack - 1 + selectedSoundTracks.length) %
+            selectedSoundTracks.length;
+        loadSelectedTrack();
+    }
+
+    function updatePlaybackButton() {
+        const button = document.getElementById("music-play-pause");
+        if (!button) return;
+        button.textContent = soundtrackIsPlaying ? "Ⅱ" : "▶";
+        button.title = soundtrackIsPlaying ? "Pause" : "Play";
+        button.setAttribute("aria-label", soundtrackIsPlaying ? "Pause" : "Play");
+    }
+
+    function toggleSoundtrackPlayback() {
+        if (!soundcloudWidget || selectedSoundTracks.length === 0) return;
+        if (soundtrackIsPlaying) {
+            soundcloudWidget.pause();
+        } else {
+            soundcloudWidget.play();
+        }
     }
 
     function enterCyrodiil() {
