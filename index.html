@@ -402,19 +402,12 @@
 
 <script>
 
-    // SoundCloud soundtrack: play only the selected peaceful tracks.
+    // SoundCloud playlist: all eleven tracks in this playlist are suitable.
     const soundcloudPlaylistUrl =
-        "https://soundcloud.com/pawe-dancewicz/sets/oblivion-original-soundtrack";
-
-    // Playlist positions are counted from 1 by the user.
-    // These are the corresponding zero-based indexes for the Widget API.
-    const selectedSoundIndexes = [0, 1, 2, 3, 5, 6, 9, 10, 11, 12, 13, 18];
+        "https://soundcloud.com/michael-mclerran/sets/tes-oblivion";
 
     let soundcloudWidget = null;
-    let selectedSoundTracks = [];
-    let currentSelectedTrack = 0;
     let soundcloudStarted = false;
-    let soundcloudPlaylistInitialized = false;
     let soundtrackIsPlaying = false;
 
     function startSoundtrack() {
@@ -430,8 +423,9 @@
         frame.allow = "autoplay";
         frame.src = "https://w.soundcloud.com/player/?url=" +
             encodeURIComponent(soundcloudPlaylistUrl) +
-            "&auto_play=false&hide_related=true&show_comments=false" +
+            "&auto_play=true&hide_related=true&show_comments=false" +
             "&show_user=false&show_reposts=false&visual=false" +
+            "&show_teaser=false&show_playcount=false&show_artwork=false" +
             "&color=%239a7941";
 
         const playerContainer = document.getElementById("soundcloud-player");
@@ -440,150 +434,58 @@
         soundcloudWidget = SC.Widget(frame);
 
         soundcloudWidget.bind(SC.Widget.Events.READY, function() {
-            if (soundcloudPlaylistInitialized) return;
-            soundcloudPlaylistInitialized = true;
-
-            soundcloudWidget.getSounds(function(sounds) {
-                const trackCount = sounds ? sounds.length : 0;
-
-                if (trackCount === 0) {
-                    document.getElementById("music-status").textContent =
-                        "SoundCloud could not load the playlist.";
-                    return;
-                }
-
-                soundcloudWidget.bind(SC.Widget.Events.FINISH, playNextSelectedTrack);
-                soundcloudWidget.bind(SC.Widget.Events.PLAY, function() {
-                    soundtrackIsPlaying = true;
-                    updatePlaybackButton();
-                });
-                soundcloudWidget.bind(SC.Widget.Events.PAUSE, function() {
-                    soundtrackIsPlaying = false;
-                    updatePlaybackButton();
-                });
-                soundcloudWidget.bind(SC.Widget.Events.PLAY_PROGRESS, function(data) {
-                    const percent = data && data.duration
-                        ? (data.currentPosition / data.duration) * 100
-                        : 0;
-                    document.getElementById("music-progress-fill").style.width =
-                        Math.max(0, Math.min(100, percent)) + "%";
-                });
-
-                prepareSelectedTracks(trackCount);
+            soundcloudWidget.getCurrentSound(function(track) {
+                updateCurrentTrackTitle(track);
             });
+        });
+
+        soundcloudWidget.bind(SC.Widget.Events.PLAY, function() {
+            soundtrackIsPlaying = true;
+            updatePlaybackButton();
+            soundcloudWidget.getCurrentSound(function(track) {
+                updateCurrentTrackTitle(track);
+            });
+        });
+
+        soundcloudWidget.bind(SC.Widget.Events.PAUSE, function() {
+            soundtrackIsPlaying = false;
+            updatePlaybackButton();
+            document.getElementById("music-status").textContent = "PAUSED";
+        });
+
+        soundcloudWidget.bind(SC.Widget.Events.PLAY_PROGRESS, function(data) {
+            const percent = data && typeof data.relativePosition === "number"
+                ? data.relativePosition * 100
+                : 0;
+            document.getElementById("music-progress-fill").style.width =
+                Math.max(0, Math.min(100, percent)) + "%";
+        });
+
+        soundcloudWidget.bind(SC.Widget.Events.FINISH, function() {
+            document.getElementById("music-progress-fill").style.width = "100%";
         });
 
         soundcloudWidget.bind(SC.Widget.Events.ERROR, function() {
             document.getElementById("music-status").textContent =
-                "SoundCloud playback could not be started. Please use the player controls.";
+                "SoundCloud playback could not be started. Please use the play button.";
         });
     }
 
-    // SoundCloud may only return complete metadata for the first few
-    // playlist entries. Visit each entry in the widget to hydrate its details.
-    function readTrackAtIndex(index) {
-        return new Promise(function(resolve) {
-            let attempts = 0;
-            const maxAttempts = 40;
-
-            function checkCurrentTrack() {
-                attempts++;
-
-                soundcloudWidget.getCurrentSoundIndex(function(currentIndex) {
-                    soundcloudWidget.getCurrentSound(function(track) {
-                        if (currentIndex === index && track && track.permalink_url) {
-                            resolve(track);
-                            return;
-                        }
-
-                        if (attempts >= maxAttempts) {
-                            resolve(null);
-                            return;
-                        }
-
-                        setTimeout(checkCurrentTrack, 150);
-                    });
-                });
-            }
-
-            soundcloudWidget.skip(index);
-            setTimeout(checkCurrentTrack, 150);
-        });
-    }
-
-    async function prepareSelectedTracks(trackCount) {
-        const allTracks = [];
-
-        for (let index = 0; index < trackCount; index++) {
-            document.getElementById("music-status").textContent =
-                "PREPARING SOUNDTRACK · " + (index + 1) + "/" + trackCount;
-
-            const track = await readTrackAtIndex(index);
-            allTracks[index] = track;
-        }
-
-        selectedSoundTracks = selectedSoundIndexes
-            .map(function(index) { return allTracks[index]; })
-            .filter(function(track) {
-                return track && track.permalink_url;
-            });
-
-        if (selectedSoundTracks.length === 0) {
-            document.getElementById("music-status").textContent =
-                "SoundCloud could not load the selected tracks.";
-            return;
-        }
-
-        if (selectedSoundTracks.length < selectedSoundIndexes.length) {
-            document.getElementById("music-status").textContent =
-                "Loaded " + selectedSoundTracks.length + " of " +
-                selectedSoundIndexes.length + " selected tracks.";
-        }
-
-        // Start with a random one of the selected tracks.
-        currentSelectedTrack = Math.floor(
-            Math.random() * selectedSoundTracks.length
-        );
-
-        loadSelectedTrack();
-    }
-
-    function loadSelectedTrack() {
-        const track = selectedSoundTracks[currentSelectedTrack];
+    function updateCurrentTrackTitle(track) {
         if (!track) return;
-
         document.getElementById("music-track-title").textContent =
             track.title || "Oblivion soundtrack";
         document.getElementById("music-status").textContent =
-            "NOW PLAYING";
+            soundtrackIsPlaying ? "NOW PLAYING" : "READY";
         document.getElementById("music-progress-fill").style.width = "0%";
-
-        soundcloudWidget.load(track.permalink_url, {
-            auto_play: true,
-            visual: false,
-            show_comments: false,
-            show_user: false,
-            show_reposts: false,
-            buying: false,
-            sharing: false,
-            download: false,
-            color: "9a7941"
-        });
     }
 
     function playNextSelectedTrack() {
-        if (selectedSoundTracks.length === 0) return;
-        currentSelectedTrack =
-            (currentSelectedTrack + 1) % selectedSoundTracks.length;
-        loadSelectedTrack();
+        if (soundcloudWidget) soundcloudWidget.next();
     }
-    
+
     function playPreviousSelectedTrack() {
-        if (selectedSoundTracks.length === 0) return;
-        currentSelectedTrack =
-            (currentSelectedTrack - 1 + selectedSoundTracks.length) %
-            selectedSoundTracks.length;
-        loadSelectedTrack();
+        if (soundcloudWidget) soundcloudWidget.prev();
     }
 
     function updatePlaybackButton() {
@@ -595,7 +497,7 @@
     }
 
     function toggleSoundtrackPlayback() {
-        if (!soundcloudWidget || selectedSoundTracks.length === 0) return;
+        if (!soundcloudWidget) return;
         if (soundtrackIsPlaying) {
             soundcloudWidget.pause();
         } else {
