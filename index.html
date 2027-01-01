@@ -312,30 +312,33 @@
 
 <script>
 
-    // YouTube soundtrack: choose a random chapter when the visitor enters.
+    // YouTube soundtrack: begin at a randomly selected chapter.
     const soundtrackVideoId = "vXj71r-WrQk";
     const soundtrackChapters = [
         0, 148, 408, 689, 874, 1080, 1325, 1577,
         1725, 2006, 2265, 2451, 2697, 2905, 3157, 3439
     ];
-    let soundtrackPlayer = null;
-    let soundtrackReady = false;
-    let pendingSoundtrackStart = null;
-
-    function randomSoundtrackStart() {
-        return soundtrackChapters[Math.floor(Math.random() * soundtrackChapters.length)];
-    }
 
     function startSoundtrack() {
-        const startSeconds = randomSoundtrackStart();
-        if (soundtrackReady && soundtrackPlayer) {
-            soundtrackPlayer.loadVideoById({
-                videoId: soundtrackVideoId,
-                startSeconds: startSeconds
-            });
-        } else {
-            pendingSoundtrackStart = startSeconds;
-        }
+        const startSeconds = soundtrackChapters[
+            Math.floor(Math.random() * soundtrackChapters.length)
+        ];
+
+        // Create the player directly from the Enter button click.
+        // This keeps autoplay tied to the visitor's explicit interaction.
+        const frame = document.createElement("iframe");
+        frame.width = "200";
+        frame.height = "200";
+        frame.title = "The Elder Scrolls IV: Oblivion soundtrack";
+        frame.src = "https://www.youtube.com/embed/" + soundtrackVideoId +
+            "?autoplay=1&start=" + startSeconds +
+            "&controls=1&playsinline=1&rel=0";
+        frame.allow = "autoplay; encrypted-media; picture-in-picture";
+        frame.allowFullscreen = true;
+        frame.referrerPolicy = "strict-origin-when-cross-origin";
+
+        const playerContainer = document.getElementById("youtube-player");
+        playerContainer.replaceChildren(frame);
     }
 
     function enterCyrodiil() {
@@ -343,37 +346,6 @@
         document.getElementById("music-player").hidden = false;
         startSoundtrack();
     }
-
-    // Load the official YouTube IFrame API.
-    const youtubeApiScript = document.createElement("script");
-    youtubeApiScript.src = "https://www.youtube.com/iframe_api";
-    document.head.appendChild(youtubeApiScript);
-
-    window.onYouTubeIframeAPIReady = function() {
-        soundtrackPlayer = new YT.Player("youtube-player", {
-            width: "200",
-            height: "200",
-            videoId: soundtrackVideoId,
-            playerVars: {
-                autoplay: 0,
-                controls: 1,
-                playsinline: 1,
-                rel: 0
-            },
-            events: {
-                onReady: function() {
-                    soundtrackReady = true;
-                    if (pendingSoundtrackStart !== null) {
-                        soundtrackPlayer.loadVideoById({
-                            videoId: soundtrackVideoId,
-                            startSeconds: pendingSoundtrackStart
-                        });
-                        pendingSoundtrackStart = null;
-                    }
-                }
-            }
-        });
-    };
 
     const viewer = OpenSeadragon({
         id: "map",
