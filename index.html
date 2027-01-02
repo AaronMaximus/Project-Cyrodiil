@@ -588,10 +588,12 @@
         curtain.hidden = false;
         curtain.classList.add("is-opening");
 
-        curtain.addEventListener("animationend", function(event) {
+        function finishCurtain(event) {
             if (event.target !== curtain || event.animationName !== "curtain-dissolve") return;
             curtain.hidden = true;
-        }, { once: true });
+            curtain.removeEventListener("animationend", finishCurtain);
+        }
+        curtain.addEventListener("animationend", finishCurtain);
     }
 
     function enterCyrodiil() {
